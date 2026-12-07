@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zähler-PIN Blinker</title>
+<style>
+/* VOICE: ruhiges Werkzeug für den dunklen Zählerschrank
+   IDEA: das LCD des Zählers selbst – Status wie auf dem Display
+   PICTURE: großes LCD-Panel mit aktueller Stelle und Pulszähler
+   COLOUR/TYPE: Schrank-Dunkel, LCD-Grau-Grün, Lampengelb als Akzent; System-Sans
+   LAYOUT: eine Spalte, LCD oben, PIN und Knöpfe darunter, Zeiten eingeklappt */
+:root{color-scheme:dark;--bg:#14161a;--ink:#eef0ea;--mute:#9aa098;--lcd:#b9c4b0;--lcdink:#1d241b;--acc:#ffd23f;--line:#2c3038;--bad:#ff7a6b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;line-height:1.15;margin:0 0 14px;font-weight:650}
+.lcd{background:var(--lcd);color:var(--lcdink);border-radius:10px;padding:16px 18px;box-shadow:inset 0 2px 8px #0005;font-variant-numeric:tabular-nums}
+.lcd .big{font-size:52px;line-height:1;font-weight:700;letter-spacing:.08em}
+.lcd .big span{opacity:.28}.lcd .big span.on{opacity:1}.lcd .big span.cur{text-decoration:underline}
+.lcd .row{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:15px}
+.lamp{width:18px;height:18px;border-radius:50%;background:#4a5146;display:inline-block;vertical-align:-3px}
+.lamp.on{background:var(--acc);box-shadow:0 0 14px var(--acc)}
+label{display:block;font-size:14px;color:var(--mute);margin:16px 0 6px}
+input,select{font:inherit;font-size:16px;width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:#1d2026;color:var(--ink)}
+#pin{font-size:28px;letter-spacing:.4em;text-align:center}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+button{font:inherit;min-height:48px;border-radius:8px;border:1px solid var(--line);background:#23272e;color:var(--ink);font-weight:600}
+button.pri{background:var(--acc);color:#1a1600;border-color:var(--acc);grid-column:1/-1;font-size:18px}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+details{margin-top:20px;border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--mute)}
+#msg{margin-top:14px;font-size:15px;color:var(--mute);min-height:1.5em}#msg.bad{color:var(--bad)}
+ol{padding-left:20px;color:var(--mute);font-size:15px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>Zähler-PIN per Handyblitz</h1>
+
+<div class="lcd" aria-live="polite">
+  <div class="big" id="digits"><span>0</span><span>0</span><span>0</span><span>0</span></div>
+  <div class="row"><span id="phase">Bereit</span><span><span class="lamp" id="lamp"></span></span></div>
+  <div class="row"><span id="pulse">&nbsp;</span><span id="lat"></span></div>
+</div>
+
+<label for="pin">PIN (4 Ziffern)</label>
+<input id="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="····">
+
+<div class="btns">
+  <button id="connect">Blitz verbinden</button>
+  <button id="test" disabled>Blitz testen</button>
+  <button class="pri" id="send" disabled>PIN senden</button>
+  <button id="short" disabled>Kurz (weiter)</button>
+  <button id="long" disabled>Lang 5 s (umschalten)</button>
+  <button id="stop" disabled style="grid-column:1/-1">Abbrechen</button>
+</div>
+<div id="msg"></div>
+
+<details>
+<summary>Zeiten einstellen</summary>
+<label for="preset">Vorlage</label>
+<select id="preset"><option value="300,300,4000">Standard 300/300 ms, 4 s Pause</option><option value="500,500,5000">Langsam 500/500 ms, 5 s Pause</option><option value="200,200,3500">Schnell 200/200 ms, 3,5 s Pause</option></select>
+<div class="grid">
+  <div><label for="on">An (ms)</label><input id="on" type="number" min="50" max="2000" value="300"></div>
+  <div><label for="off">Aus (ms)</label><input id="off" type="number" min="50" max="2000" value="300"></div>
+  <div><label for="gap">Ziffernpause (ms)</label><input id="gap" type="number" min="3500" max="10000" value="4000"></div>
+  <div><label for="wake">Wecken (ms)</label><input id="wake" type="number" min="0" max="4000" value="2000"></div>
+  <div><label for="wait">Displaytest (ms)</label><input id="wait" type="number" min="0" max="15000" value="5000"></div>
+  <div><label for="lead">Vorlauf (s)</label><input id="lead" type="number" min="0" max="10" value="3"></div>
+</div>
+<label for="zero">Ziffer 0</label>
+<select id="zero"><option value="0">keine Pulse (Stelle steht schon auf 0)</option><option value="10">10 Pulse</option></select>
+</details>
+
+<details>
+<summary>So geht's</summary>
+<ol>
+  <li>Lesekopf vom Zähler abnehmen.</li>
+  <li>„Blitz verbinden“ und Kamera erlauben.</li>
+  <li>PIN eintippen, „PIN senden“, im Vorlauf den Blitz direkt auf das Lampen-Symbol links neben den zwei Löchern halten.</li>
+  <li>Nach der PIN: mit „Kurz“ bis <b>Inf</b> blättern, „Lang 5 s“ für On. Dann bis <b>PIn</b>, „Lang 5 s“ für Off.</li>
+  <li>Reagiert der Zähler nicht: Vorlage „Langsam“ probieren.</li>
+</ol>
+</details>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+let track=null,stream=null,abort=false,busy=false,wake=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const msg=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+const fields=['on','off','gap','wake','wait','lead','zero'];
+
+try{const s=JSON.parse(localStorage.getItem('pinblink2')||'{}');for(const f of fields)if(s[f]!=null)$(f).value=s[f]}catch(e){}
+const save=()=>{try{const s={};for(const f of fields)s[f]=$(f).value;localStorage.setItem('pinblink2',JSON.stringify(s))}catch(e){}};
+for(const f of fields)$(f).addEventListener('change',save);
+$('preset').addEventListener('change',e=>{const[a,b,c]=e.target.value.split(',');$('on').value=a;$('off').value=b;$('gap').value=c;save()});
+
+const setUI=()=>{const ok=!!track;$('test').disabled=!ok||busy;$('send').disabled=!ok||busy;$('short').disabled=!ok||busy;$('long').disabled=!ok||busy;$('stop').disabled=!busy;$('connect').disabled=busy};
+
+async function torch(on){
+  const t0=performance.now();
+  await track.applyConstraints({advanced:[{torch:on}]});
+  $('lamp').classList.toggle('on',on);
+  $('lat').textContent='Schaltzeit '+Math.round(performance.now()-t0)+' ms';
+}
+
+async function tryDevice(constraints){
+  const s=await navigator.mediaDevices.getUserMedia({video:constraints,audio:false});
+  const t=s.getVideoTracks()[0];
+  const caps=t.getCapabilities?t.getCapabilities():{};
+  if(caps.torch){return{s,t}}
+  s.getTracks().forEach(x=>x.stop());return null;
+}
+
+$('connect').addEventListener('click',async()=>{
+  if(!window.isSecureContext){msg('Seite läuft nicht über HTTPS – Chrome gibt den Blitz dann nicht frei.',true);return}
+  if(!navigator.mediaDevices?.getUserMedia){msg('Dieser Browser kann die Kamera nicht ansprechen.',true);return}
+  msg('Suche Kamera mit Blitz …');
+  try{
+    let r=await tryDevice({facingMode:{ideal:'environment'}});
+    if(!r){
+      const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+      for(const d of devs){r=await tryDevice({deviceId:{exact:d.deviceId}}).catch(()=>null);if(r)break}
+    }
+    if(!r){msg('Keine Kamera mit steuerbarem Blitz gefunden. Funktioniert nur in Chrome auf Android.',true);return}
+    stream=r.s;track=r.t;msg('Blitz verbunden.');
+    try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  }catch(e){msg('Kamera verweigert: '+e.message,true)}
+  setUI();
+});
+
+async function run(fn){
+  busy=true;abort=false;setUI();
+  try{await fn()}catch(e){if(e!=='abort')msg('Fehler: '+(e.message||e),true)}
+  try{await torch(false)}catch(e){}
+  busy=false;$('pulse').innerHTML='&nbsp;';setUI();
+}
+const chk=()=>{if(abort)throw 'abort'};
+async function pulse(onMs,offMs){chk();await torch(true);await sleep(onMs);await torch(false);await sleep(offMs)}
+
+$('test').addEventListener('click',()=>run(async()=>{$('phase').textContent='Test';for(let i=0;i<3;i++)await pulse(300,300);$('phase').textContent='Bereit'}));
+$('short').addEventListener('click',()=>run(async()=>{$('phase').textContent='Kurz';await pulse(+$('on').value,100);$('phase').textContent='Bereit'}));
+$('long').addEventListener('click',()=>run(async()=>{$('phase').textContent='Lang 5 s';await pulse(5200,100);$('phase').textContent='Bereit'}));
+$('stop').addEventListener('click',()=>{abort=true;msg('Abgebrochen.')});
+
+function showDigits(pin,cur,done){
+  $('digits').innerHTML=[...pin].map((d,i)=>`<span class="${i<done||i===cur?'on':''} ${i===cur?'cur':''}">${i<done||i===cur?d:'0'}</span>`).join('');
+}
+
+$('send').addEventListener('click',()=>{
+  const pin=$('pin').value.trim();
+  if(!/^\d{4}$/.test(pin)){msg('Bitte genau 4 Ziffern eingeben.',true);return}
+  const on=+$('on').value,off=+$('off').value,gap=+$('gap').value,wk=+$('wake').value,wt=+$('wait').value,lead=+$('lead').value,zero=+$('zero').value;
+  run(async()=>{
+    msg('');
+    for(let s=lead;s>0;s--){chk();$('phase').textContent='Blitz an den Sensor – '+s;await sleep(1000)}
+    if(wk>0){$('phase').textContent='Display wecken';await pulse(wk,0);$('phase').textContent='Displaytest abwarten';await sleep(wt)}
+    for(let i=0;i<4;i++){
+      const d=+pin[i],n=d===0?zero:d;
+      showDigits(pin,i,i);$('phase').textContent='Stelle '+(i+1)+' von 4';
+      for(let k=1;k<=n;k++){$('pulse').textContent='Puls '+k+' / '+n;await pulse(on,off)}
+      if(n===0)$('pulse').textContent='0 – keine Pulse';
+      chk();await sleep(Math.max(0,gap-off));
+    }
+    showDigits(pin,-1,4);$('phase').textContent='Fertig – Display prüfen';
+    msg('Zeigt der Zähler jetzt die Leistung P? Dann mit „Kurz“ zu Inf und PIn blättern.');
+  });
+});
+setUI();
+}
+</script>
+</body>
+</html>

@@ -63,12 +63,12 @@ ol{padding-left:20px;color:var(--mute);font-size:15px}
 <details>
 <summary>Zeiten einstellen</summary>
 <label for="preset">Vorlage</label>
-<select id="preset"><option value="300,300,2500">Standard 300/300 ms, 2,5 s Pause</option><option value="500,500,3000">Langsam 500/500 ms, 3 s Pause</option><option value="200,200,2000">Schnell 200/200 ms, 2 s Pause</option></select>
+<select id="preset"><option value="300,300,4000">Standard 300/300 ms, 4 s Pause</option><option value="500,500,5000">Langsam 500/500 ms, 5 s Pause</option><option value="200,200,3500">Schnell 200/200 ms, 3,5 s Pause</option></select>
 <div class="grid">
   <div><label for="on">An (ms)</label><input id="on" type="number" min="50" max="2000" value="300"></div>
   <div><label for="off">Aus (ms)</label><input id="off" type="number" min="50" max="2000" value="300"></div>
-  <div><label for="gap">Ziffernpause (ms)</label><input id="gap" type="number" min="500" max="8000" value="2500"></div>
-  <div><label for="wake">Wecken (ms)</label><input id="wake" type="number" min="0" max="3000" value="1000"></div>
+  <div><label for="gap">Ziffernpause (ms)</label><input id="gap" type="number" min="3500" max="10000" value="4000"></div>
+  <div><label for="wake">Wecken (ms)</label><input id="wake" type="number" min="0" max="4000" value="2000"></div>
   <div><label for="wait">Displaytest (ms)</label><input id="wait" type="number" min="0" max="15000" value="5000"></div>
   <div><label for="lead">Vorlauf (s)</label><input id="lead" type="number" min="0" max="10" value="3"></div>
 </div>
@@ -96,8 +96,8 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const msg=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
 const fields=['on','off','gap','wake','wait','lead','zero'];
 
-try{const s=JSON.parse(localStorage.getItem('pinblink')||'{}');for(const f of fields)if(s[f]!=null)$(f).value=s[f]}catch(e){}
-const save=()=>{try{const s={};for(const f of fields)s[f]=$(f).value;localStorage.setItem('pinblink',JSON.stringify(s))}catch(e){}};
+try{const s=JSON.parse(localStorage.getItem('pinblink2')||'{}');for(const f of fields)if(s[f]!=null)$(f).value=s[f]}catch(e){}
+const save=()=>{try{const s={};for(const f of fields)s[f]=$(f).value;localStorage.setItem('pinblink2',JSON.stringify(s))}catch(e){}};
 for(const f of fields)$(f).addEventListener('change',save);
 $('preset').addEventListener('change',e=>{const[a,b,c]=e.target.value.split(',');$('on').value=a;$('off').value=b;$('gap').value=c;save()});
 
